@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Independent binary64 score-inversion checks via Python/adjacent-value tests.
+No production bisection, bit-key mapping, or interval rearrangement is reused.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import random
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def cases():
+    result = []
+    for center in [-1e16, -10.0, -1.0, 0.0, 1.0, 10.0, 1e16]:
+        for scale in [1.0, 3.0, 1e-200, 1e200]:
+            for truth in [-1.0, 1.0, -5e-324, 5e-324, 0.1, -0.1]:
+                q = abs(truth - center) / scale
+                result.append((center, scale, truth, q))
+    rng = random.Random(20261205)
+    while len(result) < 512:
+        center = math.ldexp(rng.uniform(-1, 1), rng.randrange(-900, 901))
+        truth = math.ldexp(rng.uniform(-1, 1), rng.randrange(-900, 901))
+        scale = math.ldexp(rng.uniform(0.5, 1), rng.randrange(-600, 601))
+        q = abs(truth - center) / scale
+        if all(math.isfinite(x) for x in [q, q * scale, center - q * scale, center + q * scale]):
+            result.append((center, scale, truth, q))
+    return result
+
+
+def literal(value):
+    text = repr(value)
+    if 'e' in text and '.' not in text.split('e')[0]:
+        text = text.replace('e', '.0e')
+    return text
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--target', default='wasm-gc')
+    parser.add_argument('--generate', action='store_true')
+    args = parser.parse_args()
+    inputs = cases()
+    if args.generate:
+        text = '///| Deterministic inputs only; independent checks live in Python.\n'
+        text += 'fn numeric_cases() -> Array[(Double, Double, Double, Double)] {\n  [\n'
+        text += ',\n'.join('    (' + ', '.join(literal(v) for v in row) + ')' for row in inputs)
+        text += '\n  ]\n}\n'
+        (ROOT / 'examples/numeric_oracle/cases.mbt').write_text(text, encoding='utf-8')
+        return
+    run = subprocess.run(['moon', 'run', '--deny-warn', '--target', args.target,
+                          'examples/numeric_oracle'], cwd=ROOT, capture_output=True, text=True)
+    if run.returncode:
+        raise SystemExit(run.stdout + run.stderr)
+    actual = json.loads(run.stdout)['rows']
+    assert len(actual) == len(inputs)
+    probes = 0
+    for i, ((center, scale, truth, q), interval) in enumerate(zip(inputs, actual)):
+        lo, hi = float(interval['lower']), float(interval['upper'])
+        assert lo <= truth <= hi, (i, 'accepted truth excluded', inputs[i], interval)
+        for endpoint, direction in [(lo, -math.inf), (hi, math.inf)]:
+            assert abs(endpoint - center) / scale <= q, (i, 'endpoint rejected')
+            outside = math.nextafter(endpoint, direction)
+            assert abs(outside - center) / scale > q, (i, 'not maximal', interval)
+            probes += 2
+        # Check midpoint and both neighbors of the known admitted truth as well.
+        for y in [truth, math.nextafter(truth, -math.inf), math.nextafter(truth, math.inf),
+                  center, lo / 2 + hi / 2]:
+            accepted = abs(y - center) / scale <= q
+            assert accepted == (lo <= y <= hi), (i, y, inputs[i], interval)
+            probes += 1
+    print(json.dumps({'target': args.target, 'cases': len(inputs),
+                      'predicate_checks': probes, 'status': 'PASS'}, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

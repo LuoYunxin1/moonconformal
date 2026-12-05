@@ -69,9 +69,15 @@ pub fn ClassCalibrator::from_snapshot(
   }
   let scores = snapshot_scores(snapshot_field(fields, "scores"))
   let maximum = match rule {
-    Lac | Aps => 1.0 + 1.0e-10
-    Raps(lambda, k) => 1.0 + 1.0e-10 + lambda * (classes - k).to_double()
+    Lac | Aps => 1.0 + 1.0e-10 + classes.to_double() * 2.220446049250313e-16
+    Raps(lambda, k) =>
+      1.0 +
+      1.0e-10 +
+      classes.to_double() * 2.220446049250313e-16 +
+      lambda * (classes - k).to_double()
   }
+  // Probability validation and sorted accumulation use different orders.
+  // Bound their binary64 summation error instead of rejecting valid exports.
   if !finite(maximum) {
     raise Invalid("snapshot rule overflows at full rank")
   }

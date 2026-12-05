@@ -1,0 +1,5 @@
+import {
+  "LuoYunxin1/moonconformal" @conformal,
+}
+
+pkgtype(kind: "executable")

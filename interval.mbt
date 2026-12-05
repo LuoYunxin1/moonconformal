@@ -97,5 +97,5 @@ pub fn predict_absolute(
   if scores.sorted[0] < 0.0 {
     raise Invalid("absolute residual scores must be nonnegative")
   }
-  prediction.map(p => checked_interval(p, radius))
+  prediction.map(p => scaled_interval(p, radius, 1.0))
 }

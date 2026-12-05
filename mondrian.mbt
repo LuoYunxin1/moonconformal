@@ -80,7 +80,7 @@ pub fn predict_grouped_absolute(
     if group.sorted[0] < 0.0 {
       raise Invalid("absolute group scores must be nonnegative")
     }
-    result.push(checked_interval(prediction[i], group.threshold(alpha)))
+    result.push(scaled_interval(prediction[i], group.threshold(alpha), 1.0))
   }
   result
 }

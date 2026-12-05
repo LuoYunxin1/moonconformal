@@ -2,7 +2,7 @@
 
 纯 MoonBit 的模型无关保形预测后处理库。把外部模型的独立校准预测和真值转换为回归预测区间、多分类标签集合，并检查组别覆盖率、集合大小与有限样本分辨率。库不训练模型，不需要 Python 运行时或第三方 MoonCakes 依赖。
 
-版本：`LuoYunxin1/moonconformal@0.1.1`；许可证：MIT。
+版本：`LuoYunxin1/moonconformal@0.1.2`；许可证：MIT。
 
 ## 用途与实际工作流
 
@@ -19,7 +19,7 @@
 在已有 MoonBit 项目目录中安装精确版本：
 
 ```sh
-moon add LuoYunxin1/moonconformal@0.1.1
+moon add LuoYunxin1/moonconformal@0.1.2
 ```
 
 在消费者的 `moon.pkg` 中导入：
@@ -93,6 +93,14 @@ let sets = model.predict([[0.7, 0.3]], 0.2)
 println(@conformal.sets_to_json(sets, 2)) // rows=[[0]]
 ```
 
+## 浮点数值与状态复现（0.1.2 修复）
+
+回归区间按实际 binary64 分数不大于阈值的条件求闭集端点，而不只进行 `prediction ± threshold` 的代数重排。例如真值 `-1`、预测 `1e16` 的绝对残差舍入为 `1e16`，旧版下界 `0` 错误排除了这个已被分数接受的真值。普通、尺度、分组、向量、CQR、双尾和 CV+ 的端点构造已采用一致的浮点反演。端点可能与精确实数公式相差几个浮点单位；严重抵消时差异可更明显。正常数值先检查相邻浮点值，必要时以最多 64 次二分求边界；不靠任意 epsilon 扩张所有区间。已有非有限输入/溢出拒绝策略不变。
+
+APS/RAPS 的概率校验与按概率排序累加可能采用不同加法顺序。快照导入的有效分数范围包含该有界舍入误差，避免合法校准器导出后无法恢复；非法规则、非有限分数、未知字段、重复键、资源限制仍被拒绝。回归测试验证恢复前后分数快照、p 值和预测集合一致。
+
+`tools/numeric_oracle.py` 用独立 Python 浮点计算验证 512 组端点、相邻浮点与已接受真值（每目标 4608 项断言），不复用生产二分实现。测试并非无缺陷或统计适用性的证明。
+
 ## 统计语义与限制
 
 `alpha` 是失覆盖水平，严格在 `(0,1)` 内。split 方法要求模型、尺度、分组规则与超参数选择独立于校准标签，并要求校准样本和待预测样本满足适用的可交换性条件；本库验证数值和形状，不能验证数据生成过程。数据依赖调参、分布漂移、时间相关性或反复选择最有利 alpha 会破坏通常的覆盖解释。经验评估不构成理论保证。
@@ -125,6 +133,7 @@ moon check --deny-warn
 moon test --deny-warn
 moon build --deny-warn
 python3 tools/oracle.py --target wasm-gc
+python3 tools/numeric_oracle.py --target wasm-gc
 ```
 
 每个目标均可用 `--target wasm-gc|wasm|js|native`。CI 对四个目标执行格式、严格检查、测试、构建、三个工作流和独立 Python 对照。Python 仅用于开发验收；Python 3.8 以上、仅标准库，发布库不依赖 Python。`python3 tools/oracle.py --generate` 可重建确定性输入，不生成参考答案。

@@ -97,7 +97,7 @@ pub fn VectorCalibrator::predict(
       if finite(q) && !finite(radius) {
         raise Invalid("vector radius overflow")
       }
-      rectangle.push(checked_interval(prediction[i][j], radius))
+      rectangle.push(scaled_interval(prediction[i][j], q, scale[i][j]))
     }
     result.push(rectangle)
   }

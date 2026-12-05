@@ -54,7 +54,18 @@ pub fn predict_tails(
       (!hi.is_pos_inf() && !finite(upper)) {
       raise Invalid("tail endpoint overflow")
     }
-    out.push({ lower, upper, })
+    out.push({
+      lower: if lo.is_pos_inf() {
+        lower
+      } else {
+        score_lower(center, lo, 1.0)
+      },
+      upper: if hi.is_pos_inf() {
+        upper
+      } else {
+        score_upper(center, hi, 1.0)
+      },
+    })
   }
   out
 }

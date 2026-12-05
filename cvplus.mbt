@@ -86,8 +86,9 @@ pub fn CvPlus::predict(
       if !finite(lower) || !finite(upper) {
         raise Invalid("CV+ candidate overflow")
       }
-      low.push(lower)
-      high.push(upper)
+      let interval = scaled_interval(row[self.fold[i]], self.residuals[i], 1.0)
+      low.push(interval.lower)
+      high.push(interval.upper)
     }
     low.sort()
     high.sort()

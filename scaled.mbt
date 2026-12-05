@@ -53,7 +53,7 @@ pub fn predict_scaled(
     if finite(q) && !finite(radius) {
       raise Invalid("scaled radius overflow")
     }
-    out.push(checked_interval(prediction[i], radius))
+    out.push(scaled_interval(prediction[i], q, scale[i]))
   }
   out
 }

@@ -35,3 +35,4 @@ jobs:
           moon run --deny-warn --target ${{ matrix.target }} examples/classification
           moon run --deny-warn --target ${{ matrix.target }} examples/platform
           python3 tools/oracle.py --target ${{ matrix.target }}
+          python3 tools/numeric_oracle.py --target ${{ matrix.target }}
