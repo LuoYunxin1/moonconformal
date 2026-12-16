@@ -1,10 +1,42 @@
 ///|
-/// A bounded, versioned JSON transport; snapshots contain calibration scores only.
+/// Count containers outside JSON strings; the parser validates the syntax.
+fn snapshot_json_nesting_exceeds_limit(text : String, limit : Int32) -> Bool {
+  let mut depth = 0
+  let mut in_string = false
+  let mut escaped = false
+  for char in text.iter() {
+    if in_string {
+      if escaped {
+        escaped = false
+      } else if char == '\\' {
+        escaped = true
+      } else if char == '"' {
+        in_string = false
+      }
+    } else if char == '"' {
+      in_string = true
+    } else if char == '{' || char == '[' {
+      depth += 1
+      if depth > limit {
+        return true
+      }
+    } else if (char == '}' || char == ']') && depth > 0 {
+      depth -= 1
+    }
+  }
+  false
+}
+
+///|
+/// Shared, bounded parser for calibration snapshots and prediction results.
 fn snapshot_parse(text : String) -> Json raise ConformalError {
   if text.length() > 4000000 {
     raise ResourceLimit("snapshot exceeds four million code units")
   }
-  @json.parse(text, max_nesting_depth=12, reject_duplicate_keys=true) catch {
+  if snapshot_json_nesting_exceeds_limit(text, 12) {
+    raise Invalid("invalid snapshot JSON")
+  }
+  @json.parse(text, reject_duplicate_keys=true, preserve_number_repr=true) catch {
     _ => raise Invalid("invalid snapshot JSON")
   }
 }
@@ -72,9 +104,7 @@ fn snapshot_version(
   fields : Map[String, Json],
   kind : String,
 ) -> Unit raise ConformalError {
-  if snapshot_number(snapshot_field(fields, "schema")) != 1.0 {
-    raise Invalid("unsupported snapshot schema")
-  }
+  snapshot_integer(snapshot_field(fields, "schema"), 1, 1) |> ignore
   match snapshot_field(fields, "kind") {
     String(value) => if value != kind { raise Invalid("wrong snapshot kind") }
     _ => raise Invalid("invalid snapshot kind")

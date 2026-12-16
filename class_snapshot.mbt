@@ -20,6 +20,45 @@ pub fn ClassCalibrator::to_snapshot(self : ClassCalibrator) -> String {
 }
 
 ///|
+/// The JSON lexer has checked the grammar. A nonzero decimal is integral iff
+/// the exponent shifts its last significant digit to the units place or above.
+fn integer_literal(text : String) -> Bool {
+  let mut fraction = false
+  let mut fractional_digits = 0
+  let mut trailing_zeros = 0
+  let mut nonzero = false
+  let mut in_exponent = false
+  let mut negative_exponent = false
+  let mut exponent = 0
+  for c in text.iter() {
+    if in_exponent {
+      if c == '-' {
+        negative_exponent = true
+      } else if c != '+' && exponent <= text.length() {
+        // The parser's four-million-unit cap keeps this multiplication safe.
+        exponent = exponent * 10 + (c.to_int() - '0'.to_int())
+      }
+    } else if c == 'e' || c == 'E' {
+      in_exponent = true
+    } else if c == '.' {
+      fraction = true
+    } else if c != '-' {
+      if fraction {
+        fractional_digits += 1
+      }
+      if c == '0' {
+        trailing_zeros += 1
+      } else {
+        nonzero = true
+        trailing_zeros = 0
+      }
+    }
+  }
+  let shift = if negative_exponent { -exponent } else { exponent }
+  !nonzero || shift >= fractional_digits - trailing_zeros
+}
+
+///|
 fn snapshot_integer(
   value : Json,
   low : Int32,
@@ -30,6 +69,9 @@ fn snapshot_integer(
     number > high.to_double() ||
     number.floor() != number {
     raise Invalid("snapshot integer outside range")
+  }
+  if value is Number(_, repr=Some(text)) && !integer_literal(text) {
+    raise Invalid("expected an exact integer")
   }
   number.to_int()
 }

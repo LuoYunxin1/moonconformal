@@ -8,8 +8,20 @@ import math
 from pathlib import Path
 import random
 import subprocess
+import struct
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def adjacent_float(value, direction):
+    """Next binary64 toward +/- infinity, including on Python 3.8."""
+    if hasattr(math, 'nextafter'):
+        return math.nextafter(value, direction)
+    if value == 0.0:
+        return math.copysign(5e-324, direction)
+    bits = struct.unpack('>Q', struct.pack('>d', value))[0]
+    step = 1 if (value > 0) == (direction > 0) else -1
+    return struct.unpack('>d', struct.pack('>Q', bits + step))[0]
 
 
 def cases():
@@ -62,11 +74,11 @@ def main():
         assert lo <= truth <= hi, (i, 'accepted truth excluded', inputs[i], interval)
         for endpoint, direction in [(lo, -math.inf), (hi, math.inf)]:
             assert abs(endpoint - center) / scale <= q, (i, 'endpoint rejected')
-            outside = math.nextafter(endpoint, direction)
+            outside = adjacent_float(endpoint, direction)
             assert abs(outside - center) / scale > q, (i, 'not maximal', interval)
             probes += 2
         # Check midpoint and both neighbors of the known admitted truth as well.
-        for y in [truth, math.nextafter(truth, -math.inf), math.nextafter(truth, math.inf),
+        for y in [truth, adjacent_float(truth, -math.inf), adjacent_float(truth, math.inf),
                   center, lo / 2 + hi / 2]:
             accepted = abs(y - center) / scale <= q
             assert accepted == (lo <= y <= hi), (i, y, inputs[i], interval)

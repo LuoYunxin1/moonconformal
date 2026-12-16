@@ -2,7 +2,7 @@
 
 纯 MoonBit 的模型无关保形预测后处理库。把外部模型的独立校准预测和真值转换为回归预测区间、多分类标签集合，并检查组别覆盖率、集合大小与有限样本分辨率。库不训练模型，不需要 Python 运行时或第三方 MoonCakes 依赖。
 
-版本：`LuoYunxin1/moonconformal@0.1.2`；许可证：MIT。
+版本：`LuoYunxin1/moonconformal@0.1.3`；许可证：MIT。
 
 ## 用途与实际工作流
 
@@ -14,12 +14,12 @@
 
 ## 环境与安装
 
-开发及 CI 固定 `moonc v0.10.22+124d61d05`，高于赛事要求的 0.10.16；`moon` 为 0.1.20261119。支持 `wasm-gc`、`wasm`、`js`、Linux `native`。JS 需要 Node.js；native 需要 GCC/Clang。Windows 开发可使用 wasm-gc/wasm/js，Linux native 可用 WSL 或 CI 复现。
+开发及 CI 固定 `moonc v1.0.0-rc2+ca74ebe6d`、`moon`/`moonrun` `0.1.20261207`。支持 `wasm-gc`、`wasm`、`js`、Linux `native`。JS 需要 Node.js；native 需要 GCC/Clang。Windows 开发可使用 wasm-gc/wasm/js，Linux native 可用 WSL 或 CI 复现。
 
 在已有 MoonBit 项目目录中安装精确版本：
 
 ```sh
-moon add LuoYunxin1/moonconformal@0.1.2
+moon add LuoYunxin1/moonconformal@0.1.3
 ```
 
 在消费者的 `moon.pkg` 中导入：
@@ -28,7 +28,8 @@ moon add LuoYunxin1/moonconformal@0.1.2
 import {
   "LuoYunxin1/moonconformal" @conformal,
 }
-options(is_main: true)
+
+pkgtype(kind: "executable")
 ```
 
 创建 `main.mbt`：
@@ -95,7 +96,7 @@ println(@conformal.sets_to_json(sets, 2)) // rows=[[0]]
 
 ## 浮点数值与状态复现（0.1.2 修复）
 
-回归区间按实际 binary64 分数不大于阈值的条件求闭集端点，而不只进行 `prediction ± threshold` 的代数重排。例如真值 `-1`、预测 `1e16` 的绝对残差舍入为 `1e16`，旧版下界 `0` 错误排除了这个已被分数接受的真值。普通、尺度、分组、向量、CQR、双尾和 CV+ 的端点构造已采用一致的浮点反演。端点可能与精确实数公式相差几个浮点单位；严重抵消时差异可更明显。正常数值先检查相邻浮点值，必要时以最多 64 次二分求边界；不靠任意 epsilon 扩张所有区间。已有非有限输入/溢出拒绝策略不变。
+回归区间按实际 binary64 分数不大于阈值的条件求闭集端点，而不只进行 `prediction ± threshold` 的代数重排。例如真值 `-1`、预测 `1e16` 的绝对残差舍入为 `1e16`，旧版下界 `0` 错误排除了这个已被分数接受的真值。普通（含 `interval_path`）、尺度、分组、向量、CQR、双尾和 CV+ 的端点构造已采用一致的浮点反演。端点可能与精确实数公式相差几个浮点单位；严重抵消时差异可更明显。正常数值先检查相邻浮点值，必要时以最多 64 次二分求边界；不靠任意 epsilon 扩张所有区间。已有非有限输入/溢出拒绝策略不变。
 
 APS/RAPS 的概率校验与按概率排序累加可能采用不同加法顺序。快照导入的有效分数范围包含该有界舍入误差，避免合法校准器导出后无法恢复；非法规则、非有限分数、未知字段、重复键、资源限制仍被拒绝。回归测试验证恢复前后分数快照、p 值和预测集合一致。
 
@@ -117,11 +118,11 @@ Mondrian 在固定组内使用该组的 n；未知组报 `UnknownGroup`，小组
 
 ## 错误、资源限制与交换格式
 
-公开失败为 `ConformalError`：`Invalid(message)`、`ResourceLimit(message)`、`UnknownGroup(name)`。非有限输入、形状不匹配、非正尺度、非法标签、交叉的基础分位数、计算溢出均报错。`Interval` 公开字段允许手工构造，评估/导出入口会再验证端点；`lower>upper` 是空集合，宽度为零。
+公开失败为 `ConformalError`：`Invalid(message)`、`ResourceLimit(message)`、`UnknownGroup(name)`。非有限输入、形状不匹配、非正尺度、非法标签、交叉的基础分位数、校准分数或有限预测端点计算溢出均报错。`Interval` 公开字段允许手工构造，评估/导出入口会再验证端点；`lower>upper` 是空集合，宽度为零。平均宽度先缩放再汇总，单个宽度超出 Double 范围不一定使均值溢出；含无界区间或均值本身溢出时结果为正无穷。
 
 默认单向量最多 100000 项、类别 2..1024、分组最多 10000、矩阵最多 2000000 单元。CV+ 每批最多 2000000 对候选端点；分辨率路径最多 1000 个 alpha。JSON 导入最多 4000000 UTF-16 代码单元、嵌套深度 12，拒绝重复键、未知字段、越界版本和非有限数值。导出上限遵循元素预算，大型导出可能超过导入文本预算，服务应分批传输。快照不是真实性签名，不能证明校准来源未泄漏。
 
-状态快照 schema 为 1，类型为 `scores`、`classifier` 或 `groups`。预测 JSON schema 为 1，类型为 `intervals` 或 `sets`，无穷端点用字符串 `"-inf"` / `"+inf"`，不使用 NaN/null 替换。集合保留标签索引；类别名称由调用方管理。
+版本、类别数、RAPS 的 `after` 和标签必须为范围内的数学整数，允许 `1.0`、`10e-1` 等等值写法，不接受仅在浮点舍入后变成整数的值。状态快照 schema 为 1，类型为 `scores`、`classifier` 或 `groups`。预测 JSON schema 为 1，类型为 `intervals` 或 `sets`，无穷端点用字符串 `"-inf"` / `"+inf"`，不使用 NaN/null 替换。集合保留标签索引；类别名称由调用方管理。
 
 ## 开发与验证
 
@@ -138,7 +139,7 @@ python3 tools/numeric_oracle.py --target wasm-gc
 
 每个目标均可用 `--target wasm-gc|wasm|js|native`。CI 对四个目标执行格式、严格检查、测试、构建、三个工作流和独立 Python 对照。Python 仅用于开发验收；Python 3.8 以上、仅标准库，发布库不依赖 Python。`python3 tools/oracle.py --generate` 可重建确定性输入，不生成参考答案。
 
-独立对照含 320 个秩/阈值/p 值样本（含并列、网格边界和相邻 Double）、12 个分类规则样本，以及 CQR、尺度、CV+、向量四个集成结果，共 336 项。数值比较容差为 `1e-12`。该对照是公式级独立枚举与另一种分类评分构造，不冒充对 MAPIE 所有功能的兼容认证。测试另覆盖无界/空集、非法输入、状态副本、JSON 损坏和索引泄漏检查。
+独立对照含 320 个秩/阈值/p 值样本（含并列、网格边界和相邻 Double）、12 个分类规则样本，以及 CQR、尺度、CV+、向量四个集成结果，共 336 项。数值比较容差为 `1e-12`。`numeric_oracle.py` 另用 512 组输入核验端点及相邻值的 4608 项分数谓词。该对照是公式级独立枚举与另一种分类评分构造，不冒充对 MAPIE 所有功能的兼容认证。测试另覆盖无界/空集、非法输入、状态副本、JSON 损坏和索引泄漏检查。
 
 ## 设计、来源与许可
 

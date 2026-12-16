@@ -31,7 +31,7 @@ pub fn evaluate_intervals(
   let mut covered = 0
   let mut empty = 0
   let mut unbounded = 0
-  let mut mean = 0.0
+  let mut scale = 0.0
   for i in 0..<truth.length() {
     let interval = intervals[i]
     validate_interval(interval)
@@ -41,12 +41,41 @@ pub fn evaluate_intervals(
     if interval.is_empty() {
       empty = empty + 1
     }
-    let width = interval.width()
     if interval.lower.is_inf() || interval.upper.is_inf() {
       unbounded = unbounded + 1
+    } else {
+      let width = interval.width()
+      // A finite interval may straddle zero with width > Double.max_value.
+      let size = if width.is_inf() {
+        interval.upper.max(-interval.lower)
+      } else {
+        width
+      }
+      scale = scale.max(size)
     }
-    // Divide before summation to reduce overflow for large finite widths.
-    mean = mean + width / truth.length().to_double()
+  }
+  let mean = if unbounded > 0 {
+    @double.infinity
+  } else if scale == 0.0 {
+    0.0
+  } else {
+    // Normalize before dividing by n, so even equal subnormal widths survive.
+    // Split only overflowing differences to avoid losing close endpoints.
+    let mut total = 0.0
+    let mut correction = 0.0
+    for interval in intervals {
+      let width = interval.width()
+      let term = if width.is_inf() {
+        interval.upper / scale - interval.lower / scale
+      } else {
+        width / scale
+      }
+      let adjusted = term - correction
+      let next = total + adjusted
+      correction = next - total - adjusted
+      total = next
+    }
+    total / truth.length().to_double() * scale
   }
   {
     count: truth.length(),

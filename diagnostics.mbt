@@ -72,5 +72,5 @@ pub fn interval_path(
   if scores.sorted[0] < 0.0 {
     raise Invalid("interval path requires nonnegative residual scores")
   }
-  levels.map(alpha => checked_interval(prediction, scores.threshold(alpha)))
+  levels.map(alpha => scaled_interval(prediction, scores.threshold(alpha), 1.0))
 }

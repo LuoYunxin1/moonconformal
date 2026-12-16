@@ -19,3 +19,14 @@ test "score snapshots roundtrip signed values and reject schema corruption" {
     )
   }
 }
+
+///|
+test "bounded JSON nesting ignores quoted delimiters and escapes" {
+  assert_false(snapshot_json_nesting_exceeds_limit("{\"a\":[1]}", 2))
+  assert_true(snapshot_json_nesting_exceeds_limit("{\"a\":[1]}", 1))
+  assert_true(snapshot_json_nesting_exceeds_limit("[[[", 2))
+  let encoded = Json::string(
+    "brackets [] {} and escaped \"quote\" with slash \\",
+  ).stringify()
+  assert_false(snapshot_json_nesting_exceeds_limit(encoded, 0))
+}
