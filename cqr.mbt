@@ -55,10 +55,12 @@ pub fn predict_cqr(
       if !finite(lo) || !finite(hi) {
         raise Invalid("CQR endpoint overflow")
       }
-      out.push({
-        lower: score_lower(lower[i], q, 1.0),
-        upper: score_upper(upper[i], q, 1.0),
-      })
+      out.push(
+        signed_interval(
+          score_lower(lower[i], q, 1.0),
+          score_upper(upper[i], q, 1.0),
+        ),
+      )
     }
   }
   out

@@ -15,7 +15,8 @@ fn workflow() -> Unit raise @conformal.ConformalError {
   let truth = [0, 1, 2, 0, 1, 2, 0, 1, 2, 0]
   let query = [[0.8, 0.1, 0.1], [0.4, 0.35, 0.25]]
   for rule in [@conformal.Lac, @conformal.Aps, @conformal.Raps(0.02, 1)] {
-    let model = @conformal.calibrate_classifier(rows, truth, rule)
+    let fitted = @conformal.calibrate_classifier(rows, truth, rule)
+    let model = @conformal.ClassCalibrator::from_snapshot(fitted.to_snapshot())
     let sets = model.predict(query, 0.2)
     println(@conformal.sets_to_json(sets, 3))
     println(@json.to_json(model.p_values(query)).stringify())

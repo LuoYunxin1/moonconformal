@@ -31,6 +31,15 @@ fn workflow() -> Unit raise @conformal.ConformalError {
   )
   let rectangles = vectors.predict([[10.0, 20.0]], [[1.0, 2.0]], 0.2)
   println(@conformal.intervals_to_json(rectangles[0]))
+  let metrics = @conformal.evaluate_vectors([[12.0, 29.0]], rectangles)
+  // One coordinate misses: joint coverage cannot be the mean of marginals.
+  println(
+    @json.to_json([
+      metrics.coverage,
+      metrics.per_dimension[0].coverage,
+      metrics.per_dimension[1].coverage,
+    ]).stringify(),
+  )
 }
 
 ///|

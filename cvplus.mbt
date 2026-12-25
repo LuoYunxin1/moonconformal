@@ -78,6 +78,11 @@ pub fn CvPlus::predict(
   for row in test_by_fold {
     validate_values(row, "fold predictions")
     same_length(row.length(), self.folds)
+    // Symmetric sentinel ranks (0,n+1) require no finite candidates.
+    if high_rank > n {
+      result.push({ lower: @double.neg_infinity, upper: @double.infinity, })
+      continue
+    }
     let low = []
     let high = []
     for i in 0..<n {
@@ -92,18 +97,7 @@ pub fn CvPlus::predict(
     }
     low.sort()
     high.sort()
-    result.push({
-      lower: if low_rank < 1 {
-        @double.neg_infinity
-      } else {
-        low[low_rank - 1]
-      },
-      upper: if high_rank > n {
-        @double.infinity
-      } else {
-        high[high_rank - 1]
-      },
-    })
+    result.push({ lower: low[low_rank - 1], upper: high[high_rank - 1], })
   }
   result
 }

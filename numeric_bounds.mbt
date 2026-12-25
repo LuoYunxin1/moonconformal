@@ -60,6 +60,17 @@ fn score_lower(center : Double, q : Double, scale : Double) -> Double {
 }
 
 ///|
+/// Inverting a signed score can leave no finite solution on one side.
+/// Those sentinels are not endpoint values (unlike a genuinely unbounded side).
+fn signed_interval(lower : Double, upper : Double) -> Interval {
+  if lower.is_pos_inf() || upper == @double.neg_infinity {
+    { lower: 1.0, upper: 0.0, }
+  } else {
+    { lower, upper, }
+  }
+}
+
+///|
 fn scaled_interval(
   center : Double,
   q : Double,

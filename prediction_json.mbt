@@ -15,12 +15,7 @@ fn endpoint_from_json(value : Json) -> Double raise ConformalError {
   match value {
     String("+inf") => @double.infinity
     String("-inf") => @double.neg_infinity
-    Number(number, ..) =>
-      if finite(number) {
-        number
-      } else {
-        raise Invalid("nonfinite JSON number")
-      }
+    Number(_, ..) => snapshot_number(value)
     _ =>
       raise Invalid(
         "interval endpoint must be finite or an explicit infinity string",

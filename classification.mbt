@@ -25,9 +25,25 @@ fn validate_probability(row : Array[Double]) -> Unit raise ConformalError {
     }
     total = total + value
   }
-  if (total - 1.0).abs() > 1.0e-10 {
-    raise Invalid("probability row must sum to one within 1e-10")
+  // For nonnegative terms, at most 1024 additions near one give an
+  // absolute error below 2 * n * epsilon. Only recheck the ambiguity band.
+  let error = (total - 1.0).abs()
+  let margin = row.length().to_double() * 4.440892098500626e-16
+  if error <= 1.0e-10 - margin {
+    return
   }
+  if error <= 1.0e-10 + margin {
+    let one = binary_units(1.0)
+    let mut residual = -one
+    for value in row {
+      residual = residual + binary_units(value)
+    }
+    // Compare with the decimal tolerance exactly, without rounding the sum.
+    if residual.abs() * @bigint.BigInt::from_uint64(10000000000UL) <= one {
+      return
+    }
+  }
+  raise Invalid("probability row must sum to one within 1e-10")
 }
 
 ///|

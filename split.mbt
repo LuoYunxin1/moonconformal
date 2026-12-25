@@ -77,6 +77,11 @@ pub fn DataSplit::calibration_values(
   values : Array[Double],
 ) -> Array[Double] raise ConformalError {
   same_length(values.length(), self.size)
+  if self.calibration.length() > 100000 {
+    raise ResourceLimit(
+      "selected calibration exceeds 100000 values; use split indices",
+    )
+  }
   let result = self.calibration.map(i => values[i])
   validate_values(result, "selected calibration values")
   result
@@ -88,6 +93,11 @@ pub fn DataSplit::evaluation_values(
   values : Array[Double],
 ) -> Array[Double] raise ConformalError {
   same_length(values.length(), self.size)
+  if self.evaluation.length() > 100000 {
+    raise ResourceLimit(
+      "selected evaluation exceeds 100000 values; use split indices",
+    )
+  }
   let result = self.evaluation.map(i => values[i])
   validate_values(result, "selected evaluation values")
   result

@@ -110,23 +110,47 @@ pub fn ClassCalibrator::from_snapshot(
     _ => raise Invalid("unknown snapshot classification rule")
   }
   let scores = snapshot_scores(snapshot_field(fields, "scores"))
-  let maximum = match rule {
-    Lac | Aps => 1.0 + 1.0e-10 + classes.to_double() * 2.220446049250313e-16
-    Raps(lambda, k) =>
-      1.0 +
-      1.0e-10 +
-      classes.to_double() * 2.220446049250313e-16 +
-      lambda * (classes - k).to_double()
-  }
-  // Probability validation and sorted accumulation use different orders.
-  // Bound their binary64 summation error instead of rejecting valid exports.
-  if !finite(maximum) {
-    raise Invalid("snapshot rule overflows at full rank")
-  }
-  for score in scores.sorted {
-    if score < 0.0 || score > maximum {
-      raise Invalid("snapshot score outside rule range")
-    }
+  match rule {
+    Lac =>
+      if scores.sorted[0] < 0.0 || scores.sorted[scores.count() - 1] > 1.0 {
+        raise Invalid("LAC snapshot score outside [0,1]")
+      }
+    Aps | Raps(_, _) =>
+      validate_cumulative_snapshot(scores, classes, penalty, after)
   }
   { scores, classes, rule, }
+}
+
+///|
+/// At rank r, the largest r entries must carry at least r/classes of the
+/// total mass. RAPS can leave gaps between feasible ranks. Sweep the sorted
+/// scores once; both bounds are monotone (O(classes + scores), not a product).
+fn validate_cumulative_snapshot(
+  scores : Scores,
+  classes : Int32,
+  penalty : Double,
+  after : Int32,
+) -> Unit raise ConformalError {
+  if !finite(penalty * (classes - after).to_double()) {
+    raise Invalid("snapshot rule overflows at full rank")
+  }
+  let mut i = 0
+  for rank in 1..<(classes + 1) {
+    let extra = penalty * (rank - after).max(0).to_double()
+    // Allow binary64 prefix summation and rounding of the lower bound.
+    let rounding = rank.to_double() * 2.220446049250313e-16
+    let min_mass = (1.0 - 1.0e-10) * (rank.to_double() / classes.to_double()) -
+      rounding
+    let max_mass = if rank == 1 { 1.0 } else { 1.0 + 1.0e-10 + rounding }
+    while i < scores.count() && scores.sorted[i] <= max_mass + extra {
+      if scores.sorted[i] < min_mass + extra {
+        raise Invalid("snapshot score outside feasible cumulative ranks")
+      }
+      i += 1
+    }
+    if i == scores.count() {
+      return
+    }
+  }
+  raise Invalid("snapshot score exceeds final cumulative rank")
 }

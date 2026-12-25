@@ -2,7 +2,7 @@
 
 纯 MoonBit 的模型无关保形预测后处理库。把外部模型的独立校准预测和真值转换为回归预测区间、多分类标签集合，并检查组别覆盖率、集合大小与有限样本分辨率。库不训练模型，不需要 Python 运行时或第三方 MoonCakes 依赖。
 
-版本：`LuoYunxin1/moonconformal@0.1.3`；许可证：MIT。
+版本：`LuoYunxin1/moonconformal@0.1.4`；许可证：MIT。
 
 ## 用途与实际工作流
 
@@ -10,16 +10,16 @@
 - 分类审核系统：输入概率矩阵与校准标签，使用 LAC、确定性 APS 或 RAPS 产生可变大小标签集合与保守 p 值；可按单标签/多标签结果分派人工审核。
 - 模型评估平台：固定组别分别校准；接收交叉验证模型的样本外预测构造 CV+ 区间；检查联合多输出覆盖与各维边际覆盖；快照可在服务间迁移。
 
-三个完整工作流在 `examples/regression`、`examples/classification` 和 `examples/platform`。数据为可复现的合成预测，代表接口接入方式；没有虚构真实用户部署或实测业务收益。
+三个完整工作流在 `examples/regression`、`examples/classification` 和 `examples/platform`。分类示例先导出再恢复模型，使用恢复后的模型预测；平台示例最后一行依次输出联合覆盖率和两个维度的覆盖率，示例中第二维未命中，故结果为 `[0,1,0]`。数据为可复现的合成预测，代表接口接入方式；没有虚构真实用户部署或实测业务收益。
 
 ## 环境与安装
 
 开发及 CI 固定 `moonc v1.0.0-rc2+ca74ebe6d`、`moon`/`moonrun` `0.1.20261207`。支持 `wasm-gc`、`wasm`、`js`、Linux `native`。JS 需要 Node.js；native 需要 GCC/Clang。Windows 开发可使用 wasm-gc/wasm/js，Linux native 可用 WSL 或 CI 复现。
 
-在已有 MoonBit 项目目录中安装精确版本：
+在已有 MoonBit 项目目录中安装此精确版本：
 
 ```sh
-moon add LuoYunxin1/moonconformal@0.1.3
+moon add LuoYunxin1/moonconformal@0.1.4
 ```
 
 在消费者的 `moon.pkg` 中导入：
@@ -80,7 +80,7 @@ Linux x86_64 可以执行 `bash scripts/install-toolchain.sh /tmp/moonconformal-
 |分辨率|`scores.resolution(alpha)`|`minimum_calibration_count(alpha)`、`threshold_path`、`interval_path`|
 |状态/结果交换|`to_snapshot` / `from_snapshot`|`intervals_to_json/from_json`、`sets_to_json/from_json`|
 
-`Scores`、`ClassCalibrator`、`GroupScores` 的状态不可变，数组访问返回副本。`DataSplit` 检查训练/校准/评估索引唯一且互斥，并按原有顺序选择值；它不能检查外部训练器是否实际遵守划分。
+`Scores`、`ClassCalibrator`、`GroupScores` 的状态不可变，数组访问返回副本。`DataSplit` 检查训练/校准/评估索引唯一且互斥，并按原有顺序选择值；它不能检查外部训练器是否实际遵守划分。索引划分允许最多 1000000 行，但 `calibration_values` 和 `evaluation_values` 各最多一次提取 100000 项。较大的角色仍可用 `indices()` 获取索引；评估可按索引分批，不能用分批校准的分位数替代全量分位数。
 
 分类示例（放在 `try` 块内，完整可运行入口见 `examples/classification/main.mbt`）：
 
@@ -108,19 +108,19 @@ APS/RAPS 的概率校验与按概率排序累加可能采用不同加法顺序�
 
 非一致性越大越不匹配。校正秩在精确实数下为 `ceil((n+1)*(1-alpha))`；实现直接比较离散网格 `k/(n+1)` 与输入 Double，避免 `1-alpha` 抵消使边界偏一。秩 `n+1` 表示正无穷。保守 p 值为 `(1 + count(calibration_score >= candidate))/(n+1)`，所有并列值都计入；集合选择 `p > alpha`，p 值不是类别概率。
 
-CQR 的 `max(lower-y, y-upper)` 可为负，不截零；校正后端点交叉表示合法空集合。非对称方法将总 alpha 分配给两尾，用联合界解释总失覆盖；乘法下溢为零会明确报错。
+CQR 的 `max(lower-y, y-upper)` 可为负，不截零；校正后端点交叉表示合法空集合。CQR 和双尾反演若在一侧没有任何有限解，也返回可评估、可导出的空集合。非对称方法将总 alpha 分配给两尾，用联合界解释总失覆盖；乘法下溢为零会明确报错。
 
-APS 按概率递减、标签索引递增排序，分数包含候选本身的完整概率；没有随机化或边界标签强制包含。RAPS 加上 `lambda*max(rank-k,0)`。该确定性约定适合保守集合，不能假装与 MAPIE 所有随机化/边界处理选项逐项相同。校准和预测必须使用相同规则、类别语义和列顺序。概率和允许绝对误差 `1e-10`，不自动重归一化。
+APS 按概率递减、标签索引递增排序，分数包含候选本身的完整概率；没有随机化或边界标签强制包含。RAPS 加上 `lambda*max(rank-k,0)`。该确定性约定适合保守集合，不能假装与 MAPIE 所有随机化/边界处理选项逐项相同。校准和预测必须使用相同规则、类别语义和列顺序。概率和允许绝对误差 `1e-10`，临界值按输入 Double 的精确和与十进制容差比较，不自动重归一化。分类快照按 LAC 的 `[0,1]` 或 APS/RAPS 各秩的累计质量与惩罚范围筛查分数，保留前缀求和的舍入余量。
 
-Mondrian 在固定组内使用该组的 n；未知组报 `UnknownGroup`，小组允许无界输出。CV+ 的 `test_by_fold[j][f]` 必须来自训练时排除第 f 折的模型 f；端点采用下 `floor((n+1)*alpha)`、上 `ceil((n+1)*(1-alpha))` 的离散网格对称构造，要求 `alpha<0.5`。CV+/jackknife+ 文献的保证随算法和折条件而异，本库不宣称 CV+ 具有精确的 `1-alpha` 有限样本覆盖，也不自动重训模型。
+Mondrian 在固定组内使用该组的 n；未知组报 `UnknownGroup`，小组允许无界输出。CV+ 的 `test_by_fold[j][f]` 必须来自训练时排除第 f 折的模型 f；端点采用下 `floor((n+1)*alpha)`、上 `ceil((n+1)*(1-alpha))` 的离散网格对称构造，要求 `alpha<0.5`。通过形状、有限性与批量预算校验后，若两端秩已确定为 `0` 和 `n+1`，直接返回无界区间；仅需有限端点时才计算候选并检查溢出。CV+/jackknife+ 文献的保证随算法和折条件而异，本库不宣称 CV+ 具有精确的 `1-alpha` 有限样本覆盖，也不自动重训模型。
 
 向量方法用每行最大归一化误差校准联合矩形。不能把各维单独 90% 区间称为联合 90%。不支持在线/加权移位保形、随机 APS、模型训练、缺失值插补或任意数据上的逐点条件覆盖保证。
 
 ## 错误、资源限制与交换格式
 
-公开失败为 `ConformalError`：`Invalid(message)`、`ResourceLimit(message)`、`UnknownGroup(name)`。非有限输入、形状不匹配、非正尺度、非法标签、交叉的基础分位数、校准分数或有限预测端点计算溢出均报错。`Interval` 公开字段允许手工构造，评估/导出入口会再验证端点；`lower>upper` 是空集合，宽度为零。平均宽度先缩放再汇总，单个宽度超出 Double 范围不一定使均值溢出；含无界区间或均值本身溢出时结果为正无穷。
+公开失败为 `ConformalError`：`Invalid(message)`、`ResourceLimit(message)`、`UnknownGroup(name)`。非有限输入、形状不匹配、非正尺度、非法标签、交叉的基础分位数、校准分数或有限预测端点计算溢出均报错。`Interval` 公开字段允许手工构造，评估/导出入口会再验证端点；`lower>upper` 是空集合，宽度为零。平均宽度按最小正次正规数为单位精确累加有限端点之差，除以总行数后只舍入一次，单个宽度超出 Double 范围不一定使均值溢出；含无界区间或均值本身溢出时结果为正无穷。
 
-默认单向量最多 100000 项、类别 2..1024、分组最多 10000、矩阵最多 2000000 单元。CV+ 每批最多 2000000 对候选端点；分辨率路径最多 1000 个 alpha。JSON 导入最多 4000000 UTF-16 代码单元、嵌套深度 12，拒绝重复键、未知字段、越界版本和非有限数值。导出上限遵循元素预算，大型导出可能超过导入文本预算，服务应分批传输。快照不是真实性签名，不能证明校准来源未泄漏。
+默认单向量最多 100000 项、类别 2..1024、分组最多 10000、矩阵最多 2000000 单元。CV+ 每批最多 2000000 对候选端点；分辨率路径最多 1000 个 alpha。JSON 导入最多 4000000 UTF-16 代码单元、嵌套深度 12，拒绝重复键、未知字段、越界版本、非有限数值，以及下溢为零的非零十进制数。导出上限遵循元素预算，大型导出可能超过导入文本预算，服务应分批传输。快照不是真实性签名，不能证明校准来源未泄漏。
 
 版本、类别数、RAPS 的 `after` 和标签必须为范围内的数学整数，允许 `1.0`、`10e-1` 等等值写法，不接受仅在浮点舍入后变成整数的值。状态快照 schema 为 1，类型为 `scores`、`classifier` 或 `groups`。预测 JSON schema 为 1，类型为 `intervals` 或 `sets`，无穷端点用字符串 `"-inf"` / `"+inf"`，不使用 NaN/null 替换。集合保留标签索引；类别名称由调用方管理。
 

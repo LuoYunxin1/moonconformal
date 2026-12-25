@@ -76,12 +76,25 @@ fn snapshot_field(
 ///|
 fn snapshot_number(value : Json) -> Double raise ConformalError {
   match value {
-    Number(number, ..) =>
-      if finite(number) {
-        number
-      } else {
+    Number(number, repr~) => {
+      if !finite(number) {
         raise Invalid("nonfinite snapshot number")
       }
+      // A nonzero significand rounded all the way to zero can reverse a
+      // score comparison or turn an empty interval into a point. Exponent
+      // digits do not matter for genuine zeros, including -0.0e-400.
+      if number == 0.0 && repr is Some(text) {
+        for c in text.iter() {
+          if c == 'e' || c == 'E' {
+            break
+          }
+          if c >= '1' && c <= '9' {
+            raise Invalid("nonzero snapshot number underflows to zero")
+          }
+        }
+      }
+      number
+    }
     _ => raise Invalid("expected snapshot number")
   }
 }
