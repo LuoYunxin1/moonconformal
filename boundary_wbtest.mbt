@@ -218,3 +218,114 @@ test "nonzero JSON decimals must not silently become zero in restored states" {
   )
   assert_eq(scores.values(), [-5.0e-324, 0.0, 0.0, 5.0e-324])
 }
+
+///|
+fn input_outcome(call : () -> Unit raise ConformalError) -> String {
+  try {
+    call()
+    "OK"
+  } catch {
+    Invalid(_) => "Invalid"
+    ResourceLimit(_) => "ResourceLimit"
+    UnknownGroup(_) => "UnknownGroup"
+  }
+}
+
+///|
+test "probability scoring and calibration agree on class limits" {
+  for
+    (n, expected) in [
+      (0, "Invalid"),
+      (1, "Invalid"),
+      (2, "OK"),
+      (1024, "OK"),
+      (1025, "ResourceLimit"),
+    ] {
+    let row = Array::makei(n, i => if i == 0 { 1.0 } else { 0.0 })
+    assert_eq(input_outcome(() => label_scores(row, Lac) |> ignore), expected)
+    assert_eq(
+      input_outcome(() => calibrate_classifier([row], [0], Lac) |> ignore),
+      expected,
+    )
+  }
+  let oversized = Array::make(1025, @double.infinity)
+  assert_eq(
+    input_outcome(() => label_scores(oversized, Lac) |> ignore),
+    "ResourceLimit",
+  )
+  assert_eq(
+    input_outcome(() => calibrate_classifier([oversized], [0], Lac) |> ignore),
+    "ResourceLimit",
+  )
+  let row = Array::make(1024, 1.0 / 1024.0)
+  let rows = Array::make(1954, row)
+  assert_eq(
+    input_outcome(() => {
+      calibrate_classifier(rows, Array::make(1954, 0), Lac) |> ignore
+    }),
+    "ResourceLimit",
+  )
+}
+
+///|
+test "threshold and interval paths distinguish empty grids from over-budget grids" {
+  let scores = Scores::new([1.0])
+  for
+    (n, expected) in [
+      (0, "Invalid"),
+      (1, "OK"),
+      (1000, "OK"),
+      (1001, "ResourceLimit"),
+    ] {
+    let levels = Array::make(n, 0.5)
+    assert_eq(
+      input_outcome(() => threshold_path(scores, levels) |> ignore),
+      expected,
+    )
+    assert_eq(
+      input_outcome(() => interval_path(scores, 1.0, levels) |> ignore),
+      expected,
+    )
+  }
+  let oversized = Array::make(1001, @double.infinity)
+  assert_eq(
+    input_outcome(() => threshold_path(scores, oversized) |> ignore),
+    "ResourceLimit",
+  )
+  assert_eq(
+    input_outcome(() => interval_path(scores, 1.0, oversized) |> ignore),
+    "ResourceLimit",
+  )
+}
+
+///|
+test "intersection cannot turn an invalid endpoint into a usable prediction" {
+  let valid : Interval = { lower: 0.0, upper: 1.0, }
+  let nan = @double.not_a_number
+  let invalid : Array[Interval] = [
+    { lower: nan, upper: 2.0, },
+    { lower: -1.0, upper: nan, },
+    { lower: @double.infinity, upper: 2.0, },
+    { lower: -1.0, upper: @double.neg_infinity, },
+  ]
+  for bad in invalid {
+    for x in [bad.intersect(valid), valid.intersect(bad)] {
+      assert_false(x.contains(0.5))
+      assert_eq(
+        input_outcome(() => intervals_to_json([x]) |> ignore),
+        "Invalid",
+      )
+      assert_eq(
+        input_outcome(() => evaluate_intervals([0.5], [x]) |> ignore),
+        "Invalid",
+      )
+    }
+  }
+  let all : Interval = { lower: @double.neg_infinity, upper: @double.infinity, }
+  let right : Interval = { lower: 1.0, upper: 2.0, }
+  let disjoint : Interval = { lower: 2.0, upper: 3.0, }
+  assert_true(all.intersect(valid).contains(0.0))
+  assert_true(valid.intersect(right).contains(1.0))
+  assert_true(right.intersect(valid).contains(1.0))
+  assert_true(valid.intersect(disjoint).is_empty())
+}

@@ -55,7 +55,10 @@ def close(a,b,path='root'):
         if not isinstance(a,list) or len(a)!=len(b): raise AssertionError(path+': shape mismatch')
         for i,(x,y) in enumerate(zip(a,b)): close(x,y,path+'['+str(i)+']')
     elif isinstance(b,(int,float)):
-        if not isinstance(a,(int,float)) or not math.isclose(a,b,rel_tol=1e-12,abs_tol=1e-12): raise AssertionError(path+': '+repr(a)+' != '+repr(b))
+        if type(a) not in (int, float) or not math.isfinite(a):
+            raise AssertionError(path+': expected a finite number')
+        if not (a == b if type(b) is int else math.isclose(a,b,rel_tol=1e-12,abs_tol=1e-12)):
+            raise AssertionError(path+': '+repr(a)+' != '+repr(b))
     elif a != b: raise AssertionError(path+': '+repr(a)+' != '+repr(b))
 
 def main():

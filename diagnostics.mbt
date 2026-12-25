@@ -63,9 +63,7 @@ pub fn interval_path(
   prediction : Double,
   levels : Array[Double],
 ) -> Array[Interval] raise ConformalError {
-  if levels.is_empty() || levels.length() > 1000 {
-    raise ResourceLimit("confidence path requires 1..1000 levels")
-  }
+  validate_path_length(levels.length())
   if !finite(prediction) {
     raise Invalid("path prediction must be finite")
   }

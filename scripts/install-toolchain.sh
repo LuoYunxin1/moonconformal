@@ -4,12 +4,14 @@ if [[ $# != 1 || -z "$1" || "$1" == / ]]; then
   echo 'usage: install-toolchain.sh NEW_TOOLCHAIN_DIRECTORY' >&2
   exit 2
 fi
+# moon -C changes directory; keep the tool paths absolute throughout.
 dest="$1"
-if [[ -e "$dest" ]]; then
+if [[ "$dest" != /* ]]; then dest="$PWD/$dest"; fi
+while [[ "$dest" != / && "$dest" == */ ]]; do dest="${dest%/}"; done
+if [[ -e "$dest" || -L "$dest" ]]; then
   echo 'toolchain directory already exists; choose a fresh directory' >&2
   exit 2
 fi
-mkdir -p "$dest/lib"
 archive_dir="$(mktemp -d)"
 trap 'rm -rf -- "$archive_dir"' EXIT
 curl --fail --location --retry 2 --connect-timeout 20 --max-time 300 \
@@ -19,6 +21,10 @@ curl --fail --location --retry 2 --connect-timeout 20 --max-time 120 \
 (cd "$archive_dir" && printf '%s\n' \
   'bfc70b6806cc3f4bee8a15ef5ead4b74f152982801168cee663de4cc77d2d4ca  moonbit.tar.gz' \
   '34512ac4ba2847b4c372424dd068baf82a862a7c103bedac259f5b977cff8b64  core.tar.gz' | sha256sum --check)
+# Create a new destination only after the downloads have been verified.
+mkdir -p -- "$(dirname -- "$dest")"
+mkdir -- "$dest"
+mkdir -- "$dest/lib"
 tar -xzf "$archive_dir/moonbit.tar.gz" -C "$dest"
 tar -xzf "$archive_dir/core.tar.gz" -C "$dest/lib"
 # Official archives may omit executable bits; Linux filesystems enforce them.

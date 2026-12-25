@@ -32,14 +32,23 @@ pub fn select_by_p_value(
 }
 
 ///|
+// Decide the path budget before inspecting individual levels in either API.
+fn validate_path_length(n : Int32) -> Unit raise ConformalError {
+  if n == 0 {
+    raise Invalid("alphas must not be empty")
+  }
+  if n > 1000 {
+    raise ResourceLimit("at most 1000 significance levels per path")
+  }
+}
+
+///|
 /// Query nested real-line radii without refitting or changing calibration state.
 pub fn threshold_path(
   scores : Scores,
   alphas : Array[Double],
 ) -> Array[Double] raise ConformalError {
+  validate_path_length(alphas.length())
   validate_values(alphas, "alphas")
-  if alphas.length() > 1000 {
-    raise ResourceLimit("at most 1000 significance levels per path")
-  }
   alphas.map(alpha => scores.threshold(alpha))
 }

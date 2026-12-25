@@ -14,12 +14,16 @@ jobs:
       matrix:
         target: [wasm-gc, wasm, js, native]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install pinned compiler and core with SHA-256 verification
         shell: bash
         run: |
           toolchain="$RUNNER_TEMP/moonconformal-toolchain"
-          bash scripts/install-toolchain.sh "$toolchain"
+          (cd "$RUNNER_TEMP" && bash "$GITHUB_WORKSPACE/scripts/install-toolchain.sh" moonconformal-toolchain)
+          # An existing toolchain must never be replaced.
+          status=0
+          bash scripts/install-toolchain.sh "$toolchain" || status=$?
+          test "$status" = 2
           echo "$toolchain/bin" >> "$GITHUB_PATH"
           echo "MOON_HOME=$toolchain" >> "$GITHUB_ENV"
           echo "MOON_TOOLCHAIN_ROOT=$toolchain" >> "$GITHUB_ENV"
@@ -34,5 +38,6 @@ jobs:
           moon run --deny-warn --target ${{ matrix.target }} examples/regression
           moon run --deny-warn --target ${{ matrix.target }} examples/classification
           moon run --deny-warn --target ${{ matrix.target }} examples/platform
+          python3 -O tools/test_oracles.py
           python3 tools/oracle.py --target ${{ matrix.target }}
           python3 tools/numeric_oracle.py --target ${{ matrix.target }}

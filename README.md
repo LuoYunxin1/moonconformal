@@ -2,7 +2,7 @@
 
 纯 MoonBit 的模型无关保形预测后处理库。把外部模型的独立校准预测和真值转换为回归预测区间、多分类标签集合，并检查组别覆盖率、集合大小与有限样本分辨率。库不训练模型，不需要 Python 运行时或第三方 MoonCakes 依赖。
 
-版本：`LuoYunxin1/moonconformal@0.1.4`；许可证：MIT。
+版本：`LuoYunxin1/moonconformal@0.1.5`；许可证：MIT。
 
 ## 用途与实际工作流
 
@@ -19,7 +19,7 @@
 在已有 MoonBit 项目目录中安装此精确版本：
 
 ```sh
-moon add LuoYunxin1/moonconformal@0.1.4
+moon add LuoYunxin1/moonconformal@0.1.5
 ```
 
 在消费者的 `moon.pkg` 中导入：
@@ -108,7 +108,7 @@ APS/RAPS 的概率校验与按概率排序累加可能采用不同加法顺序�
 
 非一致性越大越不匹配。校正秩在精确实数下为 `ceil((n+1)*(1-alpha))`；实现直接比较离散网格 `k/(n+1)` 与输入 Double，避免 `1-alpha` 抵消使边界偏一。秩 `n+1` 表示正无穷。保守 p 值为 `(1 + count(calibration_score >= candidate))/(n+1)`，所有并列值都计入；集合选择 `p > alpha`，p 值不是类别概率。
 
-CQR 的 `max(lower-y, y-upper)` 可为负，不截零；校正后端点交叉表示合法空集合。CQR 和双尾反演若在一侧没有任何有限解，也返回可评估、可导出的空集合。非对称方法将总 alpha 分配给两尾，用联合界解释总失覆盖；乘法下溢为零会明确报错。
+CQR 的 `max(lower-y, y-upper)` 可为负，不截零；校正后端点交叉表示合法空集合。CQR 和双尾反演若在一侧没有任何有限解，也返回可评估、可导出的空集合。非对称方法将总 alpha 分配给两尾，用联合界解释总失覆盖。若两个乘积分别舍入到网格点导致合计超出总秩预算，保留在更小 alpha 下已达到的那一侧，同时达到时优先保留下尾，确保区间随 alpha 增大不会变宽；乘法下溢为零会明确报错。
 
 APS 按概率递减、标签索引递增排序，分数包含候选本身的完整概率；没有随机化或边界标签强制包含。RAPS 加上 `lambda*max(rank-k,0)`。该确定性约定适合保守集合，不能假装与 MAPIE 所有随机化/边界处理选项逐项相同。校准和预测必须使用相同规则、类别语义和列顺序。概率和允许绝对误差 `1e-10`，临界值按输入 Double 的精确和与十进制容差比较，不自动重归一化。分类快照按 LAC 的 `[0,1]` 或 APS/RAPS 各秩的累计质量与惩罚范围筛查分数，保留前缀求和的舍入余量。
 
@@ -119,6 +119,8 @@ Mondrian 在固定组内使用该组的 n；未知组报 `UnknownGroup`，小组
 ## 错误、资源限制与交换格式
 
 公开失败为 `ConformalError`：`Invalid(message)`、`ResourceLimit(message)`、`UnknownGroup(name)`。非有限输入、形状不匹配、非正尺度、非法标签、交叉的基础分位数、校准分数或有限预测端点计算溢出均报错。`Interval` 公开字段允许手工构造，评估/导出入口会再验证端点；`lower>upper` 是空集合，宽度为零。平均宽度按最小正次正规数为单位精确累加有限端点之差，除以总行数后只舍入一次，单个宽度超出 Double 范围不一定使均值溢出；含无界区间或均值本身溢出时结果为正无穷。
+
+`label_scores` 和 `calibrate_classifier` 按概率行的类别数（校准时取首行）检查尺寸：不足 2 类报 `Invalid`，超过 1024 类报 `ResourceLimit`。`threshold_path` 和 `interval_path` 对空 alpha 列表报 `Invalid`，超过 1000 项报 `ResourceLimit`。这些尺寸检查先于元素值检查。调用方应匹配错误类型，而不是提示文字。
 
 默认单向量最多 100000 项、类别 2..1024、分组最多 10000、矩阵最多 2000000 单元。CV+ 每批最多 2000000 对候选端点；分辨率路径最多 1000 个 alpha。JSON 导入最多 4000000 UTF-16 代码单元、嵌套深度 12，拒绝重复键、未知字段、越界版本、非有限数值，以及下溢为零的非零十进制数。导出上限遵循元素预算，大型导出可能超过导入文本预算，服务应分批传输。快照不是真实性签名，不能证明校准来源未泄漏。
 
@@ -133,11 +135,12 @@ moon fmt --check
 moon check --deny-warn
 moon test --deny-warn
 moon build --deny-warn
+python3 -O tools/test_oracles.py
 python3 tools/oracle.py --target wasm-gc
 python3 tools/numeric_oracle.py --target wasm-gc
 ```
 
-每个目标均可用 `--target wasm-gc|wasm|js|native`。CI 对四个目标执行格式、严格检查、测试、构建、三个工作流和独立 Python 对照。Python 仅用于开发验收；Python 3.8 以上、仅标准库，发布库不依赖 Python。`python3 tools/oracle.py --generate` 可重建确定性输入，不生成参考答案。
+每个目标均可用 `--target wasm-gc|wasm|js|native`。CI 对四个目标执行格式、严格检查、测试、构建、三个工作流和独立 Python 对照。Python 仅用于开发验收；Python 3.8 以上、仅标准库，发布库不依赖 Python。两个对照脚本均可用 `--generate` 重建确定性输入，之后执行 `moon fmt`；不生成参考答案。CI 还以 `-O` 运行反例测试，确保错误输出不会因 Python 优化而被放行。
 
 独立对照含 320 个秩/阈值/p 值样本（含并列、网格边界和相邻 Double）、12 个分类规则样本，以及 CQR、尺度、CV+、向量四个集成结果，共 336 项。数值比较容差为 `1e-12`。`numeric_oracle.py` 另用 512 组输入核验端点及相邻值的 4608 项分数谓词。该对照是公式级独立枚举与另一种分类评分构造，不冒充对 MAPIE 所有功能的兼容认证。测试另覆盖无界/空集、非法输入、状态副本、JSON 损坏和索引泄漏检查。
 

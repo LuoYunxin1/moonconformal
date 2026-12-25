@@ -48,7 +48,12 @@ pub fn Scores::threshold(
   self : Scores,
   alpha : Double,
 ) -> Double raise ConformalError {
-  let rank = conformal_rank(self.count(), alpha)
+  self.threshold_at_rank(conformal_rank(self.count(), alpha))
+}
+
+///|
+// Callers supply a validated rank in 1..=n+1, including the infinity sentinel.
+fn Scores::threshold_at_rank(self : Scores, rank : Int32) -> Double {
   if rank > self.count() {
     @double.infinity
   } else {

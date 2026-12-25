@@ -13,11 +13,19 @@ pub struct ClassCalibrator {
 }
 
 ///|
-fn validate_probability(row : Array[Double]) -> Unit raise ConformalError {
-  validate_values(row, "probability row")
-  if row.length() < 2 || row.length() > 1024 {
+fn validate_probability_classes(classes : Int32) -> Unit raise ConformalError {
+  if classes < 2 {
     raise Invalid("class count must be in 2..1024")
   }
+  if classes > 1024 {
+    raise ResourceLimit("probability row exceeds 1024 classes")
+  }
+}
+
+///|
+fn validate_probability(row : Array[Double]) -> Unit raise ConformalError {
+  validate_probability_classes(row.length())
+  validate_values(row, "probability row")
   let mut total = 0.0
   for value in row {
     if value < 0.0 || value > 1.0 {
@@ -75,10 +83,9 @@ fn validate_probability_batch(
   if rows.is_empty() || rows.length() > 100000 {
     raise Invalid("probability batch size must be in 1..100000")
   }
-  if classes < 2 || classes > 1024 || rows.length() > 2000000 / classes {
-    raise ResourceLimit(
-      "probability matrix exceeds 2000000 cells or class limit",
-    )
+  validate_probability_classes(classes)
+  if rows.length() > 2000000 / classes {
+    raise ResourceLimit("probability matrix exceeds 2000000 cells")
   }
   for row in rows {
     same_length(row.length(), classes)

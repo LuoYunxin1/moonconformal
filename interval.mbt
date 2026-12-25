@@ -27,12 +27,13 @@ pub fn Interval::width(self : Interval) -> Double {
 ///|
 pub fn Interval::intersect(self : Interval, other : Interval) -> Interval {
   {
-    lower: if self.lower > other.lower {
+    // Keep NaN on either side visible to validation, independent of operand order.
+    lower: if self.lower.is_nan() || self.lower > other.lower {
       self.lower
     } else {
       other.lower
     },
-    upper: if self.upper < other.upper {
+    upper: if self.upper.is_nan() || self.upper < other.upper {
       self.upper
     } else {
       other.upper

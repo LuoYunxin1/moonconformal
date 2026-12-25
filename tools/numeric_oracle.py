@@ -49,6 +49,51 @@ def literal(value):
     return text
 
 
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise AssertionError('duplicate field')
+    return fields
+
+
+def finite_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def verify(text, inputs):
+    # Never use assert here: -O and PYTHONOPTIMIZE must not disable the oracle.
+    doc = json.loads(text, object_pairs_hook=unique_fields)
+    if (not isinstance(doc, dict) or set(doc) != {'schema', 'kind', 'rows'} or
+            not finite_number(doc['schema']) or doc['schema'] != 1 or doc['kind'] != 'intervals'):
+        raise AssertionError('invalid intervals document')
+    actual = doc['rows']
+    if not isinstance(actual, list) or len(actual) != len(inputs):
+        raise AssertionError('row count mismatch')
+    probes = 0
+    for i, ((center, scale, truth, q), interval) in enumerate(zip(inputs, actual)):
+        if (not isinstance(interval, dict) or set(interval) != {'lower', 'upper'} or
+                not all(finite_number(x) for x in interval.values())):
+            raise AssertionError((i, 'invalid interval', interval))
+        lo, hi = float(interval['lower']), float(interval['upper'])
+        if not (lo <= truth <= hi):
+            raise AssertionError((i, 'accepted truth excluded', inputs[i], interval))
+        for endpoint, direction in [(lo, -math.inf), (hi, math.inf)]:
+            if not (abs(endpoint - center) / scale <= q):
+                raise AssertionError((i, 'endpoint rejected'))
+            outside = adjacent_float(endpoint, direction)
+            if not (abs(outside - center) / scale > q):
+                raise AssertionError((i, 'not maximal', interval))
+            probes += 2
+        # Check midpoint and both neighbors of the known admitted truth as well.
+        for y in [truth, adjacent_float(truth, -math.inf), adjacent_float(truth, math.inf),
+                  center, lo / 2 + hi / 2]:
+            accepted = abs(y - center) / scale <= q
+            if not (accepted == (lo <= y <= hi)):
+                raise AssertionError((i, y, inputs[i], interval))
+            probes += 1
+    return probes
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--target', default='wasm-gc')
@@ -66,23 +111,7 @@ def main():
                           'examples/numeric_oracle'], cwd=ROOT, capture_output=True, text=True)
     if run.returncode:
         raise SystemExit(run.stdout + run.stderr)
-    actual = json.loads(run.stdout)['rows']
-    assert len(actual) == len(inputs)
-    probes = 0
-    for i, ((center, scale, truth, q), interval) in enumerate(zip(inputs, actual)):
-        lo, hi = float(interval['lower']), float(interval['upper'])
-        assert lo <= truth <= hi, (i, 'accepted truth excluded', inputs[i], interval)
-        for endpoint, direction in [(lo, -math.inf), (hi, math.inf)]:
-            assert abs(endpoint - center) / scale <= q, (i, 'endpoint rejected')
-            outside = adjacent_float(endpoint, direction)
-            assert abs(outside - center) / scale > q, (i, 'not maximal', interval)
-            probes += 2
-        # Check midpoint and both neighbors of the known admitted truth as well.
-        for y in [truth, adjacent_float(truth, -math.inf), adjacent_float(truth, math.inf),
-                  center, lo / 2 + hi / 2]:
-            accepted = abs(y - center) / scale <= q
-            assert accepted == (lo <= y <= hi), (i, y, inputs[i], interval)
-            probes += 1
+    probes = verify(run.stdout, inputs)
     print(json.dumps({'target': args.target, 'cases': len(inputs),
                       'predicate_checks': probes, 'status': 'PASS'}, sort_keys=True))
 
