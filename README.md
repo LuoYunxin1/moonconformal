@@ -2,7 +2,7 @@
 
 纯 MoonBit 的模型无关保形预测后处理库。把外部模型的独立校准预测和真值转换为回归预测区间、多分类标签集合，并检查组别覆盖率、集合大小与有限样本分辨率。库不训练模型，不需要 Python 运行时或第三方 MoonCakes 依赖。
 
-版本：`LuoYunxin1/moonconformal@0.1.6`；许可证：MIT。
+版本：`LuoYunxin1/moonconformal@0.1.7`；许可证：MIT。
 
 ## 用途与实际工作流
 
@@ -19,7 +19,7 @@
 在已有 MoonBit 项目目录中安装此精确版本：
 
 ```sh
-moon add LuoYunxin1/moonconformal@0.1.6
+moon add LuoYunxin1/moonconformal@0.1.7
 ```
 
 在消费者的 `moon.pkg` 中导入：
@@ -80,7 +80,11 @@ Linux x86_64 可以执行 `bash scripts/install-toolchain.sh /tmp/moonconformal-
 |分辨率|`scores.resolution(alpha)`|`minimum_calibration_count(alpha)`、`threshold_path`、`interval_path`|
 |状态/结果交换|`to_snapshot` / `from_snapshot`|`intervals_to_json/from_json`、`sets_to_json/from_json`|
 
-`Scores`、`ClassCalibrator`、`GroupScores` 的状态不可变，数组访问返回副本。`DataSplit` 检查训练/校准/评估索引唯一且互斥，并按原有顺序选择值；它不能检查外部训练器是否实际遵守划分。索引划分允许最多 1000000 行，但 `calibration_values` 和 `evaluation_values` 各最多一次提取 100000 项。较大的角色仍可用 `indices()` 获取索引；评估可按索引分批，不能用分批校准的分位数替代全量分位数。
+`Scores`、`ClassCalibrator`、`GroupScores` 的状态不可变，数组访问返回副本。
+
+**分组时请保留原始行顺序。** `grouped_scores(values, group_names)` 按下标配对，再在各组内排序。`Scores.values()` 返回的是全局升序副本，不能直接与原顺序的组名配对。例如，分数 `[9.0, 1.0, 3.0]` 对应组名 `["A", "B", "A"]` 时，A 组应得到 `[3.0, 9.0]`，B 组应得到 `[1.0]`。若先将分数整体排序，B 组就会被错误地分到 `3.0`。
+
+`DataSplit` 检查训练/校准/评估索引唯一且互斥，并按原有顺序选择值；它不能检查外部训练器是否实际遵守划分。索引划分允许最多 1000000 行，但 `calibration_values` 和 `evaluation_values` 各最多一次提取 100000 项。较大的角色仍可用 `indices()` 获取索引；评估可按索引分批，不能用分批校准的分位数替代全量分位数。
 
 分类示例（放在 `try` 块内，完整可运行入口见 `examples/classification/main.mbt`）：
 
@@ -120,11 +124,15 @@ Mondrian 在固定组内使用该组的 n；未知组报 `UnknownGroup`，小组
 
 公开失败为 `ConformalError`：`Invalid(message)`、`ResourceLimit(message)`、`UnknownGroup(name)`。非有限输入、形状不匹配、非正尺度、非法标签、交叉的基础分位数、校准分数或有限预测端点计算溢出均报错。`Interval` 公开字段允许手工构造，评估/导出入口会再验证端点；`lower>upper` 是空集合，宽度为零。平均宽度按最小正次正规数为单位精确累加有限端点之差，除以总行数后只舍入一次，单个宽度超出 Double 范围不一定使均值溢出；含无界区间或均值本身溢出时结果为正无穷。
 
-`label_scores` 和 `calibrate_classifier` 按概率行的类别数（校准时取首行）检查尺寸：不足 2 类报 `Invalid`，超过 1024 类报 `ResourceLimit`。`threshold_path` 和 `interval_path` 对空 alpha 列表报 `Invalid`，超过 1000 项报 `ResourceLimit`。这些尺寸检查先于元素值检查。调用方应匹配错误类型，而不是提示文字。
+`calibrate_classifier` 先检查行数，再检查首行的类别数。行数不在 `1..100000` 时返回 `Invalid`，即使类别数也超限。例如，`100001` 行、`1025` 类报 `Invalid`，而 `1` 行、`1025` 类报 `ResourceLimit`。行数合法时，首行与 `label_scores` 的单行检查规则相同：不足 2 类报 `Invalid`，超过 1024 类报 `ResourceLimit`。
+
+`threshold_path` 和 `interval_path` 对空 alpha 列表报 `Invalid`，超过 1000 项报 `ResourceLimit`。这些尺寸检查先于元素值检查。调用方应匹配错误类型，而不是提示文字。
 
 默认单向量最多 100000 项、类别 2..1024、分组最多 10000、矩阵最多 2000000 单元。CV+ 每批最多 2000000 对候选端点；分辨率路径最多 1000 个 alpha。JSON 导入最多 4000000 UTF-16 代码单元、嵌套深度 12，拒绝重复键、未知字段、越界版本、非有限数值，以及下溢为零的非零十进制数。导出上限遵循元素预算，大型导出可能超过导入文本预算，服务应分批传输。快照不是真实性签名，不能证明校准来源未泄漏。
 
 版本、类别数、RAPS 的 `after` 和标签必须为范围内的数学整数，允许 `1.0`、`10e-1` 等等值写法，不接受仅在浮点舍入后变成整数的值。状态快照 schema 为 1，类型为 `scores`、`classifier` 或 `groups`。预测 JSON schema 为 1，类型为 `intervals` 或 `sets`，无穷端点用字符串 `"-inf"` / `"+inf"`，不使用 NaN/null 替换。集合保留标签索引；类别名称由调用方管理。
+
+JSON 往返保留零的数值，不保证保留符号位。例如，快照中的 `-0.0` 可导出为 `0`，恢复后与原值相等，阈值比较、p 值和区间包含判断不受影响。需要逐位比对浮点数时，请先将两侧的零统一为 `+0.0`。
 
 ## 开发与验证
 
