@@ -2,7 +2,7 @@
 
 纯 MoonBit 的模型无关保形预测后处理库。把外部模型的独立校准预测和真值转换为回归预测区间、多分类标签集合，并检查组别覆盖率、集合大小与有限样本分辨率。库不训练模型，不需要 Python 运行时或第三方 MoonCakes 依赖。
 
-版本：`LuoYunxin1/moonconformal@0.1.5`；许可证：MIT。
+版本：`LuoYunxin1/moonconformal@0.1.6`；许可证：MIT。
 
 ## 用途与实际工作流
 
@@ -19,7 +19,7 @@
 在已有 MoonBit 项目目录中安装此精确版本：
 
 ```sh
-moon add LuoYunxin1/moonconformal@0.1.5
+moon add LuoYunxin1/moonconformal@0.1.6
 ```
 
 在消费者的 `moon.pkg` 中导入：
@@ -136,11 +136,12 @@ moon check --deny-warn
 moon test --deny-warn
 moon build --deny-warn
 python3 -O tools/test_oracles.py
+python3 tools/check_workflows.py --target wasm-gc
 python3 tools/oracle.py --target wasm-gc
 python3 tools/numeric_oracle.py --target wasm-gc
 ```
 
-每个目标均可用 `--target wasm-gc|wasm|js|native`。CI 对四个目标执行格式、严格检查、测试、构建、三个工作流和独立 Python 对照。Python 仅用于开发验收；Python 3.8 以上、仅标准库，发布库不依赖 Python。两个对照脚本均可用 `--generate` 重建确定性输入，之后执行 `moon fmt`；不生成参考答案。CI 还以 `-O` 运行反例测试，确保错误输出不会因 Python 优化而被放行。
+每个目标均可用 `--target wasm-gc|wasm|js|native`。CI 对四个目标执行格式、严格检查、测试、构建、三个工作流的全部 19 行输出校验和独立 Python 对照。Python 仅用于开发验收；Python 3.8 以上、仅标准库，发布库不依赖 Python。`oracle.py` 和 `numeric_oracle.py` 均可用 `--generate` 重建确定性输入，之后执行 `moon fmt`；不生成参考答案。CI 还以 `-O` 运行反例测试，确保错误输出不会因 Python 优化而被放行。
 
 独立对照含 320 个秩/阈值/p 值样本（含并列、网格边界和相邻 Double）、12 个分类规则样本，以及 CQR、尺度、CV+、向量四个集成结果，共 336 项。数值比较容差为 `1e-12`。`numeric_oracle.py` 另用 512 组输入核验端点及相邻值的 4608 项分数谓词。该对照是公式级独立枚举与另一种分类评分构造，不冒充对 MAPIE 所有功能的兼容认证。测试另覆盖无界/空集、非法输入、状态副本、JSON 损坏和索引泄漏检查。
 

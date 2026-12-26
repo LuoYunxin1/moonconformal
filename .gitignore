@@ -3,3 +3,4 @@ _build/
 moon.lock
 *.exe
 *.obj
+__pycache__/

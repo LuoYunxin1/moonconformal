@@ -3,12 +3,18 @@
 No production bisection, bit-key mapping, or interval rearrangement is reused.
 """
 import argparse
+from decimal import Decimal
 import json
 import math
 from pathlib import Path
 import random
 import subprocess
 import struct
+
+if __package__:
+    from . import output_json
+else:
+    import output_json
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,22 +55,11 @@ def literal(value):
     return text
 
 
-def unique_fields(pairs):
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise AssertionError('duplicate field')
-    return fields
-
-
-def finite_number(value):
-    return type(value) in (int, float) and math.isfinite(value)
-
-
 def verify(text, inputs):
     # Never use assert here: -O and PYTHONOPTIMIZE must not disable the oracle.
-    doc = json.loads(text, object_pairs_hook=unique_fields)
+    doc = output_json.load(text)
     if (not isinstance(doc, dict) or set(doc) != {'schema', 'kind', 'rows'} or
-            not finite_number(doc['schema']) or doc['schema'] != 1 or doc['kind'] != 'intervals'):
+            not isinstance(doc['schema'], Decimal) or doc['schema'] != 1 or doc['kind'] != 'intervals'):
         raise AssertionError('invalid intervals document')
     actual = doc['rows']
     if not isinstance(actual, list) or len(actual) != len(inputs):
@@ -72,7 +67,7 @@ def verify(text, inputs):
     probes = 0
     for i, ((center, scale, truth, q), interval) in enumerate(zip(inputs, actual)):
         if (not isinstance(interval, dict) or set(interval) != {'lower', 'upper'} or
-                not all(finite_number(x) for x in interval.values())):
+                not all(isinstance(x, Decimal) for x in interval.values())):
             raise AssertionError((i, 'invalid interval', interval))
         lo, hi = float(interval['lower']), float(interval['upper'])
         if not (lo <= truth <= hi):

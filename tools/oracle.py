@@ -3,7 +3,13 @@
 Fixtures are deterministic and generated separately from reference expectations.
 Run from the repository root: python tools/oracle.py --target wasm-gc.
 """
-import argparse, json, math, pathlib, random, subprocess, sys, struct
+import argparse, json, pathlib, random, subprocess, sys, struct
+
+if __package__:
+    from . import output_json
+else:
+    import output_json
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def adjacent(value, direction):
@@ -50,16 +56,8 @@ def generate():
     fixture += '\n  ]\n}\n'
     (ROOT/'examples/oracle/cases.mbt').write_text(fixture, encoding='utf-8')
 
-def close(a,b,path='root'):
-    if isinstance(b,list):
-        if not isinstance(a,list) or len(a)!=len(b): raise AssertionError(path+': shape mismatch')
-        for i,(x,y) in enumerate(zip(a,b)): close(x,y,path+'['+str(i)+']')
-    elif isinstance(b,(int,float)):
-        if type(a) not in (int, float) or not math.isfinite(a):
-            raise AssertionError(path+': expected a finite number')
-        if not (a == b if type(b) is int else math.isclose(a,b,rel_tol=1e-12,abs_tol=1e-12)):
-            raise AssertionError(path+': '+repr(a)+' != '+repr(b))
-    elif a != b: raise AssertionError(path+': '+repr(a)+' != '+repr(b))
+def close(a, b, path='root'):
+    output_json.compare(a, b, path, tolerance=1e-12)
 
 def main():
     parser=argparse.ArgumentParser()
@@ -71,7 +69,7 @@ def main():
     process=subprocess.run([args.moon,'run','--deny-warn','--target',args.target,'examples/oracle'],cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     if process.returncode:
         print(process.stdout+process.stderr,file=sys.stderr);sys.exit(process.returncode)
-    actual=json.loads(process.stdout)
+    actual=output_json.load(process.stdout)
     expected=[reference(*item) for item in cases()]
     classes=[class_reference(row,rule) for row in [[0.8,0.1,0.1],[0.5,0.5,0.0],[0.25,0.25,0.25,0.25],[0.0,0.0,1.0]] for rule in range(3)]
     expected.extend(classes)

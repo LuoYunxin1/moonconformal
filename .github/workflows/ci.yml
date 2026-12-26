@@ -35,9 +35,7 @@ jobs:
           moon build --deny-warn --target ${{ matrix.target }}
       - name: Execute all downstream workflows and independent oracle
         run: |
-          moon run --deny-warn --target ${{ matrix.target }} examples/regression
-          moon run --deny-warn --target ${{ matrix.target }} examples/classification
-          moon run --deny-warn --target ${{ matrix.target }} examples/platform
+          python3 tools/check_workflows.py --target ${{ matrix.target }}
           python3 -O tools/test_oracles.py
           python3 tools/oracle.py --target ${{ matrix.target }}
           python3 tools/numeric_oracle.py --target ${{ matrix.target }}
