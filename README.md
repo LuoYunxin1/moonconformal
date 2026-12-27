@@ -2,7 +2,7 @@
 
 纯 MoonBit 的模型无关保形预测后处理库。把外部模型的独立校准预测和真值转换为回归预测区间、多分类标签集合，并检查组别覆盖率、集合大小与有限样本分辨率。库不训练模型，不需要 Python 运行时或第三方 MoonCakes 依赖。
 
-版本：`LuoYunxin1/moonconformal@0.1.7`；许可证：MIT。
+版本：`LuoYunxin1/moonconformal@0.1.8`；许可证：MIT。
 
 ## 用途与实际工作流
 
@@ -14,12 +14,12 @@
 
 ## 环境与安装
 
-开发及 CI 固定 `moonc v1.0.0-rc2+ca74ebe6d`、`moon`/`moonrun` `0.1.20261207`。支持 `wasm-gc`、`wasm`、`js`、Linux `native`。JS 需要 Node.js；native 需要 GCC/Clang。Windows 开发可使用 wasm-gc/wasm/js，Linux native 可用 WSL 或 CI 复现。
+开发及 CI 固定 `moonc v1.0.0-rc3+59b6157b9`、`moon`/`moonrun` `0.1.20261218`。支持 `wasm-gc`、`wasm`、`js`、Linux `native`。JS 需要 Node.js；native 需要 GCC/Clang。Windows 开发可使用 wasm-gc/wasm/js，Linux native 可用 WSL 或 CI 复现。
 
 在已有 MoonBit 项目目录中安装此精确版本：
 
 ```sh
-moon add LuoYunxin1/moonconformal@0.1.7
+moon add LuoYunxin1/moonconformal@0.1.8
 ```
 
 在消费者的 `moon.pkg` 中导入：

@@ -1,8 +1,8 @@
 ///|
 /// Fixed groups must be determined without calibration outcomes.
-pub struct GroupScores {
-  priv groups : Map[String, Scores]
-  priv names : Array[String]
+struct GroupScores {
+  groups : Map[String, Scores]
+  names : Array[String]
 }
 
 ///|

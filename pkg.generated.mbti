@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "LuoYunxin1/moonconformal"
 
 import {
@@ -83,9 +83,7 @@ pub(all) struct CalibrationResolution {
   tied_at_threshold : Int32
 }
 
-pub struct ClassCalibrator {
-  // private fields
-}
+type ClassCalibrator
 pub fn ClassCalibrator::class_count(Self) -> Int32
 pub fn ClassCalibrator::count(Self) -> Int32
 pub fn ClassCalibrator::from_snapshot(String) -> Self raise ConformalError
@@ -93,16 +91,12 @@ pub fn ClassCalibrator::p_values(Self, Array[Array[Double]]) -> Array[Array[Doub
 pub fn ClassCalibrator::predict(Self, Array[Array[Double]], Double) -> Array[Array[Int32]] raise ConformalError
 pub fn ClassCalibrator::to_snapshot(Self) -> String
 
-pub struct CvPlus {
-  // private fields
-}
+type CvPlus
 pub fn CvPlus::count(Self) -> Int32
 pub fn CvPlus::fold_count(Self) -> Int32
 pub fn CvPlus::predict(Self, Array[Array[Double]], Double) -> Array[Interval] raise ConformalError
 
-pub struct DataSplit {
-  // private fields
-}
+type DataSplit
 pub fn DataSplit::calibration_values(Self, Array[Double]) -> Array[Double] raise ConformalError
 pub fn DataSplit::evaluation_values(Self, Array[Double]) -> Array[Double] raise ConformalError
 pub fn DataSplit::indices(Self) -> (Array[Int32], Array[Int32], Array[Int32])
@@ -113,9 +107,7 @@ pub(all) struct GroupIntervalMetrics {
   metrics : IntervalMetrics
 }
 
-pub struct GroupScores {
-  // private fields
-}
+type GroupScores
 pub fn GroupScores::from_snapshot(String) -> Self raise ConformalError
 pub fn GroupScores::get(Self, String) -> Scores raise ConformalError
 pub fn GroupScores::names(Self) -> Array[String]
@@ -140,9 +132,7 @@ pub(all) struct IntervalMetrics {
   coverage : Double
 }
 
-pub struct Scores {
-  // private fields
-}
+type Scores
 pub fn Scores::count(Self) -> Int32
 pub fn Scores::from_snapshot(String) -> Self raise ConformalError
 pub fn Scores::new(Array[Double]) -> Self raise ConformalError
@@ -168,14 +158,10 @@ pub(all) enum SetRule {
   Raps(Double, Int32)
 }
 
-pub struct TailScores {
-  // private fields
-}
+type TailScores
 pub fn TailScores::count(Self) -> Int32
 
-pub struct VectorCalibrator {
-  // private fields
-}
+type VectorCalibrator
 pub fn VectorCalibrator::count(Self) -> Int32
 pub fn VectorCalibrator::dimension(Self) -> Int32
 pub fn VectorCalibrator::predict(Self, Array[Array[Double]], Array[Array[Double]], Double) -> Array[Array[Interval]] raise ConformalError

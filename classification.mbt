@@ -6,10 +6,10 @@ pub(all) enum SetRule {
 }
 
 ///|
-pub struct ClassCalibrator {
-  priv scores : Scores
-  priv classes : Int32
-  priv rule : SetRule
+struct ClassCalibrator {
+  scores : Scores
+  classes : Int32
+  rule : SetRule
 }
 
 ///|
